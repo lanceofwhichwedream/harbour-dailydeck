@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Callback Kagi News — 480×640 UI Mockup</title>
+<style>
+  :root {
+    --bg: #0b0f14;
+    --panel: #131a23;
+    --silica-bg: linear-gradient(160deg, #0d1d2b 0%, #09131d 55%, #070e16 100%);
+    --accent: #38bdf8;
+    --accent-soft: rgba(56, 189, 248, 0.16);
+    --accent-border: rgba(56, 189, 248, 0.45);
+    --text: #f1f5f9;
+    --text-dim: #94a3b8;
+    --text-muted: #64748b;
+    --divider: rgba(255, 255, 255, 0.09);
+    --read-text: #64748b;
+    --badge-bg: rgba(56, 189, 248, 0.22);
+    --highlight: rgba(56, 189, 248, 0.13);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 24px 20px 48px;
+    line-height: 1.4;
+  }
+  .header {
+    max-width: 1220px;
+    margin: 0 auto 24px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    border-bottom: 1px solid var(--divider);
+    padding-bottom: 14px;
+  }
+  .header h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+  .header p { font-size: 13px; color: var(--text-dim); }
+  .grid {
+    max-width: 1220px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 28px;
+    align-items: flex-start;
+    justify-content: center;
+  }
+  .stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .stage-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .stage-sub {
+    font-size: 12px;
+    color: var(--text-dim);
+    text-align: center;
+    max-width: 340px;
+  }
+
+  /* Phone frame scaled 0.72x of 480x640 -> 346x461 for side-by-side viewing, exact 3:4 ratio */
+  .phone-frame {
+    width: 346px;
+    height: 461px;
+    border-radius: 14px;
+    border: 3px solid #263547;
+    background: var(--silica-bg);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255,255,255,0.06);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+  .status-bar {
+    height: 20px;
+    padding: 0 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10px;
+    color: var(--text-dim);
+    background: rgba(0,0,0,0.28);
+    flex-shrink: 0;
+  }
+
+  /* F1 App Switcher 3x3 Grid + Glance Card */
+  .home-grid {
+    flex: 1;
+    padding: 8px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .cover-tile {
+    border-radius: 6px;
+    border: 1.5px solid rgba(56, 189, 248, 0.75);
+    background: linear-gradient(170deg, rgba(20, 44, 66, 0.94), rgba(9, 20, 32, 0.98));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+  .cover-tile.dim {
+    border: 1px solid rgba(255,255,255,0.09);
+    background: rgba(255,255,255,0.04);
+    justify-content: center;
+    align-items: center;
+    color: var(--text-muted);
+    font-size: 10px;
+  }
+  .cover-body {
+    flex: 1;
+    padding: 6px 6px 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .cover-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 3px;
+  }
+  .cover-cat {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .unread-pill {
+    background: var(--accent);
+    color: #06131f;
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 0 5px;
+    border-radius: 999px;
+    flex-shrink: 0;
+  }
+  .cover-headline {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--text);
+    line-height: 1.24;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .cover-age {
+    margin-top: auto;
+    font-size: 9px;
+    color: var(--text-dim);
+  }
+  .switcher-bar {
+    height: 24px;
+    padding: 0 14px;
+    border-top: 1px solid var(--divider);
+    background: rgba(0,0,0,0.45);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10.5px;
+    color: var(--text-dim);
+    flex-shrink: 0;
+  }
+  .switcher-bar strong { color: var(--text); }
+
+  /* Feed View */
+  .cat-strip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px 6px;
+    border-bottom: 1px solid var(--divider);
+    background: rgba(0,0,0,0.18);
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+  .cat-pill {
+    font-size: 12px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+  .cat-pill.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid var(--accent-border);
+    font-weight: 600;
+  }
+  .cat-meta {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+  .feed-list {
+    flex: 1;
+    overflow-y: auto;
+  }
+  .story-row {
+    padding: 9px 10px 9px 12px;
+    border-bottom: 1px solid var(--divider);
+    border-left: 3px solid transparent;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    cursor: pointer;
+  }
+  .story-row.selected {
+    background: var(--highlight);
+    border-left-color: var(--accent);
+  }
+  .story-row.read .story-title { color: var(--read-text); font-weight: 400; }
+  .story-row.read .story-tag { color: var(--text-muted); }
+  .story-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10px;
+  }
+  .story-tag {
+    color: var(--accent);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .story-sources { color: var(--text-muted); }
+  .story-title {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    line-height: 1.28;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* Story Reader */
+  .reader-top {
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--divider);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    color: var(--text-dim);
+    background: rgba(0,0,0,0.18);
+    flex-shrink: 0;
+  }
+  .reader-top strong { color: var(--accent); }
+  .reader-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .reader-title {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+  .reader-summary {
+    font-size: 12.5px;
+    color: #dbe6f2;
+    line-height: 1.45;
+  }
+  .section-box {
+    border: 1px solid var(--divider);
+    border-radius: 7px;
+    overflow: hidden;
+    background: rgba(255,255,255,0.025);
+  }
+  .section-box.focused {
+    border-color: var(--accent-border);
+    background: var(--highlight);
+  }
+  .section-head {
+    padding: 7px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+  }
+  .section-head .chev { color: var(--accent); font-size: 11px; }
+  .section-content {
+    display: none;
+    padding: 0 10px 9px;
+    font-size: 11.5px;
+    color: #cbd5e1;
+    border-top: 1px solid var(--divider);
+    padding-top: 7px;
+  }
+  .section-box.open .section-content { display: block; }
+  .section-content ul { padding-left: 15px; display: flex; flex-direction: column; gap: 5px; }
+  .source-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+  }
+  .source-item:last-child { border-bottom: none; }
+  .save-btn {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    border: 1px solid var(--accent-border);
+    color: var(--accent);
+    background: transparent;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .save-btn.saved {
+    background: var(--accent);
+    color: #06131f;
+    font-weight: 700;
+  }
+
+  /* Bottom 1-line Key Hint Bar */
+  .hint-bar {
+    height: 24px;
+    padding: 0 8px;
+    border-top: 1px solid var(--divider);
+    background: rgba(0, 0, 0, 0.42);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10px;
+    color: var(--text-dim);
+    flex-shrink: 0;
+  }
+  .hint-bar kbd {
+    color: var(--accent);
+    font-family: ui-monospace, SFMono-Regular, monospace;
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1>Callback Kagi News — 480×640 Interactive Mockup</h1>
+      <p>Exact 3:4 Callback 8020 screen proportions (scaled 72% for side-by-side preview). Click sections in Story Reader or Refresh on Glance Card to test.</p>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- 1. GLANCE CARD IN F1 APP SWITCHER (3x3) -->
+    <div class="stage">
+      <div class="stage-label">1. Glance Card (F1 App Switcher)</div>
+      <div class="phone-frame">
+        <div class="status-bar"><span>App Switcher (F1)</span><span>01:42</span></div>
+        <div class="home-grid">
+          <div class="cover-tile dim">Beeper</div>
+          <div class="cover-tile dim">Settings</div>
+          <div class="cover-tile dim">Messages</div>
+          <div class="cover-tile dim">Clock</div>
+          <div class="cover-tile">
+            <div class="cover-body">
+              <div class="cover-top">
+                <span class="cover-cat">World</span>
+                <span class="unread-pill">9</span>
+              </div>
+              <div class="cover-headline">
+                Hezbollah stages Beirut rally as post-protest shooting kills one
+              </div>
+              <div class="cover-age">2h ago</div>
+            </div>
+          </div>
+          <div class="cover-tile dim">T9 Words</div>
+          <div class="cover-tile dim">Calendar</div>
+          <div class="cover-tile dim">Mail</div>
+          <div class="cover-tile dim">Weather</div>
+        </div>
+        <div class="switcher-bar">
+          <span>Back</span><strong>OK</strong><span>Options</span>
+        </div>
+      </div>
+      <div class="stage-sub">~145×175 px tile in the 3×3 F1 App Switcher. Three compact signals only: category + unread badge, top unread headline, edition age (no inline cover buttons).</div>
+    </div>
+
+    <!-- 2. FEED VIEW -->
+    <div class="stage">
+      <div class="stage-label">2. Feed View (480×640)</div>
+      <div class="phone-frame">
+        <div class="status-bar"><span>Kagi News</span><span>World · 9 unread</span></div>
+        <div class="cat-strip">
+          <span class="cat-pill active">World</span>
+          <span class="cat-pill">USA</span>
+          <span class="cat-pill">Tech</span>
+          <span class="cat-pill">Sci</span>
+          <span class="cat-meta">2h</span>
+        </div>
+        <div class="feed-list">
+          <div class="story-row selected">
+            <div class="story-top"><span class="story-tag">Lebanon</span><span class="story-sources">49 sources</span></div>
+            <div class="story-title">Hezbollah stages Beirut rally as post-protest shooting kills one</div>
+          </div>
+          <div class="story-row">
+            <div class="story-top"><span class="story-tag">Ukraine War</span><span class="story-sources">38 sources</span></div>
+            <div class="story-title">Ukraine strikes Kerch Bridge again, halting remaining rail traffic</div>
+          </div>
+          <div class="story-row">
+            <div class="story-top"><span class="story-tag">Export Controls</span><span class="story-sources">31 sources</span></div>
+            <div class="story-title">US Senate passes chip export curbs, sending package to House</div>
+          </div>
+          <div class="story-row read">
+            <div class="story-top"><span class="story-tag">Diplomacy · Read</span><span class="story-sources">22 sources</span></div>
+            <div class="story-title">French foreign minister urges Israel to withdraw troops from Lebanon</div>
+          </div>
+          <div class="story-row">
+            <div class="story-top"><span class="story-tag">Maritime Security</span><span class="story-sources">27 sources</span></div>
+            <div class="story-title">Unknown projectiles hit two Hormuz vessels as drones strike Iraqi tankers</div>
+          </div>
+          <div class="story-row">
+            <div class="story-top"><span class="story-tag">Public Health</span><span class="story-sources">19 sources</span></div>
+            <div class="story-title">China reports three MERS cases, one death, first since 2015</div>
+          </div>
+        </div>
+        <div class="hint-bar">
+          <span><kbd>5/0</kbd> Move</span>
+          <span><kbd>7/9</kbd> Cat</span>
+          <span><kbd>8</kbd> Open</span>
+          <span><kbd>#</kbd> Read+Next</span>
+          <span><kbd>1</kbd> Cats</span>
+        </div>
+      </div>
+      <div class="stage-sub">Compact 1-line category strip (no oversized PageHeader), 5–6 headlines visible at once, left accent bar shows keyboard focus.</div>
+    </div>
+
+    <!-- 3. STORY READER -->
+    <div class="stage">
+      <div class="stage-label">3. Story Reader (Collapsed Default)</div>
+      <div class="phone-frame">
+        <div class="status-bar"><span>World · 1 / 12</span><span>Unread</span></div>
+        <div class="reader-top">
+          <strong>LEBANON</strong>
+          <span>49 sources · Dec 21</span>
+        </div>
+        <div class="reader-body">
+          <div class="reader-title">Hezbollah stages Beirut rally as post-protest shooting kills one</div>
+          <div class="reader-summary">
+            Hezbollah drew a large crowd to central Beirut on Sunday for its largest anti-government rally in weeks as it confronts a government drive to disarm it. Attendance estimates ranged from 150,000 to 200,000. After the crowd began to disperse, gunfire in Beirut's Cola district killed at least one person; the army arrested a suspected gunman.
+          </div>
+
+          <div class="section-box focused" onclick="toggleSection(this)">
+            <div class="section-head"><span>Talking Points (4)</span><span class="chev">▸ 8/OK</span></div>
+            <div class="section-content">
+              <ul>
+                <li><b>Court proceedings:</b> Explosives seizure referred to Lebanon's Judicial Council.</li>
+                <li><b>Disarmament dispute:</b> Government insists weapons belong solely to the state.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="section-box" onclick="toggleSection(this)">
+            <div class="section-head"><span>Perspectives (4)</span><span class="chev">▸</span></div>
+            <div class="section-content">
+              <ul>
+                <li><b>Hezbollah:</b> Accused government of acting on U.S. and Israeli pressure.</li>
+                <li><b>Lebanese Government:</b> Maintains state monopoly on arms and war decisions.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="section-box" onclick="toggleSection(this)">
+            <div class="section-head"><span>Timeline (4)</span><span class="chev">▸</span></div>
+            <div class="section-content">
+              <ul>
+                <li><b>2025:</b> Government committed to disarming Hezbollah.</li>
+                <li><b>Dec 20, 2026:</b> 150k–200k rally in central Beirut.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="section-box" onclick="toggleSection(this)">
+            <div class="section-head"><span>Sources (57)</span><span class="chev">▸</span></div>
+            <div class="section-content">
+              <div class="source-item">
+                <span><b>bbc.co.uk</b> — Hezbollah stages biggest anti-govt rally…</span>
+                <button class="save-btn" onclick="toggleSave(event, this)">Save</button>
+              </div>
+              <div class="source-item">
+                <span><b>theguardian.com</b> — Beirut rally ends in fatal shooting…</span>
+                <button class="save-btn" onclick="toggleSave(event, this)">Save</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="hint-bar">
+          <span><kbd>5/0</kbd> Page</span>
+          <span><kbd>4/6</kbd> Sect</span>
+          <span><kbd>8</kbd> Toggle</span>
+          <span><kbd>#</kbd> Read+Next</span>
+        </div>
+      </div>
+      <div class="stage-sub">Clean prose (inline `[domain#1]` tags stripped), sections collapsed by default, `4/6` moves the blue focus border between sections, `8`/OK expands.</div>
+    </div>
+  </div>
+
+<script>
+function toggleSection(el) {
+  document.querySelectorAll('.section-box').forEach(b => b.classList.remove('focused'));
+  el.classList.add('focused');
+  el.classList.toggle('open');
+  const chev = el.querySelector('.chev');
+  chev.textContent = el.classList.contains('open') ? '▾ 8/OK' : '▸ 8/OK';
+}
+function toggleSave(ev, btn) {
+  ev.stopPropagation();
+  btn.classList.toggle('saved');
+  btn.textContent = btn.classList.contains('saved') ? 'Saved' : 'Save';
+}
+function refreshCover() {
+  const age = document.getElementById('coverAge');
+  age.textContent = 'Refreshing…';
+  setTimeout(() => { age.textContent = 'Updated just now'; }, 500);
+}
+</script>
+</body>
+</html>

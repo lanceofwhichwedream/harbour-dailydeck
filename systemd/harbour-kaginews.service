@@ -1,0 +1,9 @@
+[Unit]
+Description=Callback Kagi News Local Backend Daemon
+Requires=harbour-kaginews.socket
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/kaginews daemon
+Restart=on-failure
+RestartSec=2

@@ -1,0 +1,254 @@
+You are a fresh **Goldfish Reviewer** in the Elephant-Goldfish Model (EGM) design-review workflow.
+
+You have intentionally been given **zero prior conversation history**. Read ONLY the attached Glossary and Design Specification below (and optionally verify live public Kagi News JSON endpoints if helpful, e.g. `https://news.kagi.com/kite.json` and `https://news.kagi.com/world.json`).
+
+**Your task (do NOT write implementation code):**
+Critically review the specification for:
+1. **Unstated assumptions & ambiguities** (anything a developer implementing this spec from scratch would have to guess).
+2. **Sailfish OS 5.3 / Qt 5.6 / Silica QML / `LocalStorage` / `XMLHttpRequest` technical gotchas** (e.g., Qt 5.6 JS ES5 limits, `SilicaListView` / `SilicaFlickable` keyboard focus & scrolling quirks, `LocalStorage` size/transaction limits, `XMLHttpRequest` timeout/HTTPS/redirect behavior, RPM packaging/icon/desktop details).
+3. **Kagi News JSON schema edge cases** (e.g., null/missing fields, unexpected types in `perspectives`/`timeline`/`articles`, URL encoding of `kite.json` filenames, `story_key` collisions or edition rollover).
+4. **Keypad UX & state-transition edge cases** (e.g., `#` when all stories are read, `4/6` when a story has 0 populated sections, expanding Sources and navigating individual source items vs scrolling, focus loss when switching pages/categories).
+
+**Deliverable:**
+Send a concise, prioritized findings report grouped into:
+- **Must-fix before coding** (bugs, broken assumptions, Qt 5.6 incompatibilities)
+- **Should-clarify** (ambiguous UX/edge cases)
+- **Nice-to-have** (minor polish)
+
+Keep each finding concrete: state the exact gap/risk and a specific recommended fix. Then stop.
+
+---
+# Attached Document 1: docs/glossary.md
+
+# Glossary — Callback Kagi News
+
+Shared domain terminology for `callback-kagi-news`. Every term below has one meaning across specifications, UI copy, and code so a fresh reviewer with no prior conversation can read any document unambiguously.
+
+- **Callback 8020**: Commodore Callback 8020 flip phone running Sailfish OS 5.3 (`aarch64`), with a `480×640` (3:4) portrait screen and a physical T9 keypad.
+- **Category**: One of the ~198 topic or regional feeds listed in `https://news.kagi.com/kite.json` (each pointing to a static JSON file such as `world.json` or `tech.json`).
+- **Active Categories**: The user-configured, ordered subset of Categories shown as switchable tabs in the Feed View (defaults: `World`, `USA`, `Technology`, `Science`, `Business`).
+- **Edition**: A single daily snapshot of a Category JSON file, identified by its `timestamp` field from Kagi News.
+- **Story (Cluster)**: One synthesized news item inside an Edition's `clusters` array (containing `title`, sub-topic `category`, `short_summary`, optional structured `Sections`, and `Sources`).
+- **Section**: A structured sub-block inside a Story (such as Talking Points, Perspectives, Quote, Timeline, Historical Background, Did You Know, domain-specific angles, or Sources). Only sections populated in the Story's JSON are rendered; all non-summary sections start collapsed in the Story Reader.
+- **Sources (References)**: The `articles` list inside a Story's JSON citing the external news outlets Kagi synthesized (headline, domain, publication date, URL).
+- **Save for Later (Reading Queue)**: A local, persistent in-app list of bookmarked Source links (or Stories) saved by the user for later reading. Out-of-app export/sync is deferred to v1.1.
+- **Feed View**: The main screen showing the Active Category strip and the vertical list of ~12 Stories for the selected Category, with read/unread state.
+- **Story Reader**: The in-app reading screen for a single Story, displaying the clean Headline + Summary at top followed by collapsed, keyboard-navigable Sections.
+- **Glance Card**: The Sailfish OS `CoverPage` tile shown in the Callback 8020's `F1` App Switcher (3×3 grid, ~`145×175` px per tile, `Back | OK | Options` footer with no inline cover-action buttons). Displays three compact signals only—Active Category + unread count badge, top unread headline (2–3 lines max), and Edition age (or `Offline`). Never scrolls or shows body text.
+- **Lower-Thumb Cluster**: The molded directional keys on the Callback 8020 keypad: `5` (`▲`), `7` (`◀`), `8` (`⊕`), `9` (`▶`), and `0` (`▼`), used for one-handed navigation without reaching up to the top D-pad.
+- **OS-Reserved Keys**: Physical keys owned by Sailfish OS that the app must never intercept: `F1` (app switcher), `C=` (home), and the Left Softkey above the green Phone key (Back).
+
+---
+# Attached Document 2: docs/designs/kagi-news-reader.md
+
+# Design Specification: Callback Kagi News Reader (v1)
+
+> **Status:** Draft for review (EGM Lite)  
+> **Glossary:** [`docs/glossary.md`](../glossary.md)  
+> **Concept Brief:** [`concepts_brief.md`](../../concepts_brief.md)  
+> **UI Mockup:** [`docs/mockup.html`](../mockup.html)
+
+---
+
+## 1. Goal & Non-Goals
+
+### Goal
+Deliver a native Sailfish OS `.rpm` (`harbour-kaginews`) that lets Commodore Callback 8020 users read [Kagi News](https://news.kagi.com) completely in-app, offline-capable, and one-handed via the physical T9 keypad on a `480×640` (3:4) display.
+
+### Non-Goals (Deferred to v1.1+)
+- Out-of-app export/sync for the **Save for Later** Reading Queue (email, Syncthing, Wallabag/Karakeep, etc.).
+- In-app HTML scraping / Reader Mode for external Source URLs (due to paywalls, Cloudflare challenges, and JS-only news sites).
+- Background scheduled pre-fetching daemon or push notifications.
+- Kagi account login or cross-device preference sync.
+
+---
+
+## 2. Target Platform & Packaging Constraints
+
+- **Device:** Commodore Callback 8020 (`aarch64`), `480×640` portrait screen (3:4 aspect ratio), physical T9 keypad.
+- **OS:** Sailfish OS 5.3.0.27 (Tammela).
+- **Available runtime:** `/usr/bin/sailfish-qml`, `libsailfishapp`, Qt 5.6 (`QtQuick 2.x`, `Sailfish.Silica 1.0`, `QtQuick.LocalStorage 2.0`). Neither `python3` nor `sqlite3` CLI is preinstalled on the device.
+- **Architecture:** Pure QML + JavaScript + QtQuick `LocalStorage` SQLite — packaged as a `noarch` RPM (`harbour-kaginews-1.0.0-1.noarch.rpm`), requiring only `libsailfishapp`. No root daemon, no systemd unit, no elevated permissions.
+- **Installed file paths:**
+  - `/usr/share/harbour-kaginews/qml/harbour-kaginews.qml`
+  - `/usr/share/harbour-kaginews/qml/pages/` (`FeedPage.qml`, `StoryPage.qml`, `CategoryPickerPage.qml`, `SavedLinksPage.qml`, `SettingsPage.qml`, `KeyMapPage.qml`)
+  - `/usr/share/harbour-kaginews/qml/cover/CoverPage.qml`
+  - `/usr/share/harbour-kaginews/qml/js/` (`Storage.js`, `Api.js`, `Formatter.js`)
+  - `/usr/share/applications/harbour-kaginews.desktop`
+  - `/usr/share/icons/hicolor/86x86/apps/harbour-kaginews.png` (and `108x108`, `128x128`)
+
+---
+
+## 3. External API Contract & Caching
+
+### Endpoints (Public, Auth-Free HTTPS)
+1. **Category index:** `GET https://news.kagi.com/kite.json`
+   - Response shape: `{ "timestamp": <unix_secs>, "categories": [ { "name": "World", "file": "world.json" }, ... ] }` (~198 Categories).
+2. **Category Edition:** `GET https://news.kagi.com/<encoded_file>`
+   - Filenames may contain `|` or non-ASCII characters (e.g., `australia_|_victoria.json`); each path segment is percent-encoded via `encodeURIComponent(file)` before requesting.
+   - Response shape: `{ "category": "World", "timestamp": <unix_secs>, "clusters": [ ... ] }` (~12 Stories per Category).
+
+### Fetch, Timeout & Offline Behavior
+- **Request timeout:** 15 seconds via QML `Timer` calling `xhr.abort()`.
+- **Cache-first startup:** On launch (and on Category switch), immediately render the cached Edition from SQLite if present, then check freshness if online:
+  - Skip network fetch automatically if the cached Edition was fetched less than 30 minutes ago (manual Refresh via key `3` or PullDownMenu always forces a network fetch).
+  - If `kite.json` or `<file>` returns a `timestamp` equal to the cached `edition_timestamp`, update `fetched_at` without rewriting clusters.
+- **Offline / Error handling:**
+  - If cached data exists and a network request fails, keep displaying cached data and show a compact inline status banner (`Offline · showing cached edition`) — never blank the screen or show a blocking modal.
+  - If no cached data exists and network fails, render an inline status block inside the list header (`Unable to reach news.kagi.com — press 3 to retry`) — never use a full-screen `ViewPlaceholder` overlay (known overlap issue on `480×640`).
+
+---
+
+## 4. Local SQLite Schema (`QtQuick.LocalStorage`)
+
+Database name: `HarbourKagiNews`, version `1.0`, estimated size `5 MB`.
+
+```sql
+CREATE TABLE IF NOT EXISTS catalog (
+    file TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    sort_index INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS active_categories (
+    file TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    position INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS editions (
+    file TEXT PRIMARY KEY,
+    edition_timestamp INTEGER NOT NULL,
+    fetched_at INTEGER NOT NULL,
+    payload_json TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS read_stories (
+    story_key TEXT PRIMARY KEY,
+    category_file TEXT NOT NULL,
+    read_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS saved_links (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    url TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    domain TEXT NOT NULL,
+    story_title TEXT NOT NULL,
+    saved_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+```
+
+### Key Design Decisions
+- **Stable `story_key`:** `cluster_number` shifts between editions, so `story_key = category_file + "::" + title.trim().toLowerCase()`. Read state survives same-edition refreshes and naturally rolls off as new daily headlines appear. Entries older than 30 days in `read_stories` are pruned on startup.
+- **Default `active_categories` (seeded on first run if empty):** `World` (`world.json`), `USA` (`usa.json`), `Technology` (`tech.json`), `Science` (`science.json`), `Business` (`business.json`).
+- **Default `settings`:**
+  - `font_size`: `"medium"` (`"small"` | `"medium"` | `"large"`)
+  - `show_images`: `"false"` (`"false"` | `"true"`, off by default for fast text-first reading on `480×640`)
+  - `hide_read`: `"false"` (`"false"` | `"true"`)
+  - `last_category_file`: `"world.json"`
+
+---
+
+## 5. Story Parsing, Citation Cleanup & Section Mapping
+
+### Inline Citation Cleanup (`Formatter.js`)
+Kagi News embeds raw citation tags inside prose (e.g., `[bbc.co.uk#1][theguardian.com#1]`). Before rendering any text field:
+1. Strip raw bracketed citation tags matching `/\[[a-zA-Z0-9._-]+#\d+\]/g`.
+2. Collapse double spaces and trim spaces before punctuation (`" ."` → `"."`).
+
+### Ordered Story Sections (Collapsed by Default)
+The Story Reader always shows **Header + Title + Summary** (plus optional `primary_image` when `show_images == "true"`) expanded at top. Below the Summary, only populated Sections are appended, in this deterministic order, **all collapsed by default**:
+
+1. **Talking Points** (`talking_points`: non-empty string array)
+2. **Perspectives** (`perspectives`: non-empty array of `{ text, sources }`)
+3. **Quote** (`quote`: non-empty string + `quote_author` / `quote_source_domain`)
+4. **Timeline** (`timeline`: non-empty array of `{ date, content }`)
+5. **Historical Background** (`historical_background`: non-empty string)
+6. **Did You Know** (`did_you_know`: non-empty string)
+7. **Context & Impact** (renders any non-empty subset of `geopolitical_context`, `economic_implications`, `humanitarian_impact`, `future_outlook`, `scientific_significance`, `technical_details`, `business_angle_text`, `business_angle_points`, `industry_impact`)
+8. **Sources** (`articles`: non-empty array of `{ title, link, domain, date }`, capped to first 30 in UI with a "Show all N" expand row if larger)
+
+Each Source row supports:
+- **Save / Saved** toggle (writes/deletes in `saved_links`).
+- **Open in Browser** (`Qt.openUrlExternally(link)`) as an explicit opt-in action.
+
+---
+
+## 6. UI Layout (`480×640` Portrait)
+
+### 6.1 Feed View (`FeedPage.qml`)
+- **Top bar (compact, ~44 px):** Single-line Active Category pill strip (active category highlighted, edition age right-aligned, e.g. `2h` or `Offline`). No oversized Silica `PageHeader`.
+- **Headline list (`SilicaListView`):** Compact rows (~86 px each, ~5–6 visible at once) showing sub-topic tag + source count on line 1, 2-line truncated headline on lines 2–3, left accent border on the focused row, dimmed typography on read stories.
+- **PullDownMenu (`Options`):** Categories, Saved Links (`N`), Refresh, Settings, Key Map.
+- **Bottom hint bar (26 px):** `5/0 Move · 7/9 Cat · 8 Open · # Read+Next · 1 Cats`.
+
+### 6.2 Story Reader (`StoryPage.qml`)
+- **Top meta bar (~36 px):** Sub-topic tag, story index (`1 / 12`), source count, Read/Unread badge.
+- **Scrollable body (`SilicaFlickable`):**
+  - Title + cleaned `short_summary` (always visible).
+  - Optional `primary_image` (only if `show_images == "true"`).
+  - Collapsible Section cards (`focusedSectionIndex` highlighted with accent border; `4 / 6` cycles `focusedSectionIndex` and smoothly scrolls the card into view; `8` / `OK` toggles expanded state).
+  - Inside an expanded **Sources** section, D-pad Up/Down or touch selects a Source to Save or Open.
+- **Bottom hint bar (26 px):** `5/0 Page · 4/6 Sect · 8 Toggle · # Read+Next`.
+
+### 6.3 Glance Card (`CoverPage.qml` — `F1` App Switcher)
+- Targets the Callback 8020's **3×3 `F1` App Switcher** (~`145×175` px tile, `Back | OK | Options` OS footer, **no** `CoverActionList` inline buttons).
+- Displays three compact elements only:
+  1. Top row: Active Category name + unread count pill.
+  2. Center: Top unread headline (truncated cleanly to 3–4 lines; shows `"All caught up"` when unread count is 0).
+  3. Bottom: Edition age (`2h ago` / `Offline`).
+
+### 6.4 Category Picker (`CategoryPickerPage.qml`)
+- Search/filter `TextField` (with `Qt.inputMethod.commit()` for Callback T9/multi-tap compatibility).
+- Active Categories section at top with **Move Up / Move Down / Remove** actions.
+- All 198 Categories below (from cached `catalog`, refreshed from `kite.json` when online) with **Add / Active** toggle.
+- Prevents removing the last remaining Active Category (at least 1 must stay active).
+
+### 6.5 Saved Links (`SavedLinksPage.qml`) & Settings (`SettingsPage.qml`)
+- **Saved Links:** Lists bookmarked Sources (title, domain, parent Story title, saved date) with **Open in Browser** and **Remove** actions.
+- **Settings:** Font size (`Small` / `Medium` / `Large`), Show story images (`Off` / `On`), Clear cached editions (keeps Active Categories, Read state, and Saved Links intact).
+
+---
+
+## 7. Context-Smart Keypad Map (v2)
+
+OS-Reserved Keys (`F1`, `C=`, Left Softkey Back) are never intercepted.
+
+| Physical Key | Qt Key Constant(s) | Feed View | Story Reader View |
+|---|---|---|---|
+| **D-pad Up / Down** | `Qt.Key_Up` / `Qt.Key_Down` | Prev / Next headline | Smooth scroll (`±72 px`) |
+| **D-pad Left / Right** | `Qt.Key_Left` / `Qt.Key_Right` | Prev / Next Active Category | Prev / Next Story in Category |
+| **OK** | `Qt.Key_Return`, `Qt.Key_Enter`, `Qt.Key_Select` | Open focused Story | Toggle focused Section (expand/collapse) |
+| **5 / 0** (`▲` / `▼`) | `Qt.Key_5` / `Qt.Key_0` | Prev / Next headline | Page Up / Page Down (`±75%` viewport height) |
+| **7 / 9** (`◀` / `▶`) | `Qt.Key_7` / `Qt.Key_9` | Prev / Next Active Category | Prev / Next Story in Category |
+| **8** (`⊕`) | `Qt.Key_8` | Open focused Story | Toggle focused Section (expand/collapse) |
+| **4 / 6** | `Qt.Key_4` / `Qt.Key_6` | *(unassigned)* | Prev / Next populated Section (highlight + scroll into view) |
+| **#** | `Qt.Key_NumberSign` | Mark focused Story read & jump to next unread | Mark current Story read & open next unread Story (or return to Feed if none left) |
+| **\*** | `Qt.Key_Asterisk` | Toggle Unread-only filter | Toggle current Story read / unread (stay in Story) |
+| **1** | `Qt.Key_1` | Open Category Picker | Scroll Story Reader to top |
+| **3** | `Qt.Key_3` | Force Refresh current Category | Jump to & expand Sources section |
+
+*Note:* When a `TextField` has focus (e.g. Category Picker search input), numeric keys pass through to T9/multi-tap input normally.
+
+---
+
+## 8. Implementation & Verification Plan
+
+### Build Steps
+1. Implement `js/Formatter.js`, `js/Storage.js`, and `js/Api.js` with pure-JS unit tests runnable via `node` on the dev VM (testing citation stripping, section extraction across real `world.json` / `tech.json` payloads, URL encoding for `australia_|_victoria.json`, and `story_key` generation).
+2. Implement QML pages (`FeedPage.qml`, `StoryPage.qml`, `CategoryPickerPage.qml`, `SavedLinksPage.qml`, `SettingsPage.qml`, `KeyMapPage.qml`, `CoverPage.qml`, `harbour-kaginews.qml`).
+3. Package as `harbour-kaginews-1.0.0-1.noarch.rpm` via `rpmbuild` and inspect with `rpm -qlp` / `rpm -qp --requires`.
+
+### On-Device Verification Checklist (Callback 8020)
+- Installs cleanly via `devel-su pkcon install-local harbour-kaginews-1.0.0-1.noarch.rpm`.
+- Opens offline on second launch using cached SQLite Edition.
+- All keypad bindings work on the physical Callback 8020 keypad without colliding with `F1`, `C=`, or Back.
+- `F1` App Switcher displays the Glance Card cleanly inside the 3×3 tile without text clipping or overlap.
+- Category Picker searches/toggles/reorders from the live 198-category catalog.
+- Save for Later persists across app restarts.
