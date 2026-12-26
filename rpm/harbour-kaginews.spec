@@ -1,5 +1,5 @@
 Name:           harbour-kaginews
-Version:        1.0.1
+Version:        1.0.2
 Release:        1
 Summary:        Native Sailfish OS Kagi News reader for Commodore Callback 8020
 License:        MIT

@@ -290,7 +290,7 @@ Page {
                 markReadAndNextUnread()
                 event.accepted = true
             } else if (event.key === Qt.Key_Asterisk) {
-                handleCollapseOrBack()
+                pageStack.pop()
                 event.accepted = true
             } else if (event.key === Qt.Key_1) {
                 focusedSectionIndex = -1
@@ -643,7 +643,7 @@ Page {
             Label {
                 anchors.centerIn: parent
                 text: inExpandedSourcesMode()
-                      ? "↑↓ Src  8 Save  * Collapse  # Next"
+                      ? "↑↓ Src  8 Save  * Back  # Next"
                       : "5/0 Page  4/6 Sect  8 Open  * Back  # Next"
                 textFormat: Text.PlainText
                 font.pixelSize: Theme.fontSizeTiny

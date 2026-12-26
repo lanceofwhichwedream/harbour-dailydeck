@@ -88,7 +88,7 @@ Page {
                 }
                 Label {
                     width: parent.width
-                    text: "D-pad ↑↓  —  Smooth scroll (or step Sources)\n5 / 0  —  Page up / Page down\nD-pad ←→ / 7, 9  —  Prev / Next story\n4 / 6  —  Prev / Next section\nOK / 8  —  Expand section (or Save source)\n*  —  Collapse section → Back to Feed\n#  —  Mark read & next unread\n2  —  Toggle read / unread (stay)\n1  —  Jump to top\n3  —  Jump to & expand Sources"
+                    text: "D-pad ↑↓  —  Smooth scroll (or step Sources)\n5 / 0  —  Page up / Page down\nD-pad ←→ / 7, 9  —  Prev / Next story\n4 / 6  —  Prev / Next section\nOK / 8  —  Expand section (or Save source)\n*  —  Back to Feed\n#  —  Mark read & next unread\n2  —  Toggle read / unread (stay)\n1  —  Jump to top\n3  —  Jump to & expand Sources"
                     textFormat: Text.PlainText
                     font.pixelSize: Theme.fontSizeExtraSmall
                     color: Theme.primaryColor
