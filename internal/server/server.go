@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"callback-kagi-news/internal/kagi"
-	"callback-kagi-news/internal/store"
+	"dailydeck/internal/kagi"
+	"dailydeck/internal/store"
 )
 
 const (

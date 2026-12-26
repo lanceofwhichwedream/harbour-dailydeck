@@ -1,12 +1,14 @@
-# Kagi News Reader (`harbour-kaginews`)
+# Daily Deck (`harbour-dailydeck`)
 
-A keypad-first **Kagi News** reader for the **Commodore Callback 8020** running **Sailfish OS 5.3** (`aarch64`).
+An **unofficial**, open-source, keypad-first reader for [Kagi News](https://news.kagi.com) built for the **Commodore Callback 8020** running **Sailfish OS 5.3** (`aarch64`).
+
+> **Disclaimer:** Daily Deck is an independent community project and is not affiliated with, sponsored by, or endorsed by Kagi Inc.
 
 ## Features
 
-- **Keypad-first navigation:** Physical D-pad + numeric shortcuts across Feeds, Categories, Stories, Saved Links, and Settings.
-- **Socket-activated Go backend:** Fetches and normalizes Kagi News feeds with local caching and saved-links persistence.
-- **Native Sailfish Silica UI:** Built for the 480×640 portrait screen with Sailfish Cover support.
+- **Keypad-first navigation:** Physical D-pad + numeric shortcuts across Feeds, Categories, Stories, Saved Links, Settings, and Credits.
+- **Socket-activated Go backend:** Fetches and normalizes public Kagi News feeds with offline SQLite caching and Save for Later persistence.
+- **Native Sailfish Silica UI:** Tailored for the 480×640 portrait display with an F1 App Switcher Glance Card.
 
 ## Build
 
@@ -14,18 +16,24 @@ A keypad-first **Kagi News** reader for the **Commodore Callback 8020** running 
 # Run Go tests
 go test -v ./...
 
-# Cross-compile helper binary for aarch64
-CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w" -o build/kaginews .
+# Cross-compile backend binary for aarch64
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o build/dailydeck .
 
 # Build aarch64 RPM
 rpmbuild -bb --target aarch64-linux \
-  --define "_topdir $(pwd)/rpmbuild" \
+  --define "_topdir $(pwd)/build/rpmbuild" \
   --define "_sourcedir $(pwd)" \
-  --define "_binaries_in_noarch_packages_terminate_build 0" \
-  --define "__os_install_post %{nil}" \
-  rpm/harbour-kaginews.spec
+  --define "__strip /bin/true" \
+  --define "_build_id_links none" \
+  rpm/harbour-dailydeck.spec
 ```
+
+## Credits & Attribution
+
+A huge thank you to **Kagi's owners and team** for their work on Kagi and Kagi News, and for their mission to humanize the web and bring calm, thoughtful, ad-free daily journalism to everyone.
+
+- **News data:** Powered by [Kagi News](https://news.kagi.com) ([`kagisearch/kite-public`](https://github.com/kagisearch/kite-public)), licensed under **Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)**. Daily Deck is strictly non-commercial.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+Daily Deck source code is licensed under the **MIT License** — see [LICENSE](LICENSE).

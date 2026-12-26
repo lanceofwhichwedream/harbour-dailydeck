@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily Deck Local Backend Daemon
+Requires=harbour-dailydeck.socket
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/dailydeck daemon
+Restart=on-failure
+RestartSec=2

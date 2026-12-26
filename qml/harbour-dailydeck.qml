@@ -17,7 +17,7 @@ ApplicationWindow {
     // Shared Glance Card (F1 3x3 App Switcher Cover) properties
     property string coverCategory: "World"
     property int coverUnreadCount: 0
-    property string coverHeadline: "Loading Kagi News..."
+    property string coverHeadline: "Loading Daily Deck..."
     property double coverEditionTimestamp: 0
     property bool coverOffline: false
 
@@ -59,7 +59,7 @@ ApplicationWindow {
 
     function updateCoverFromEdition(ed) {
         if (!ed) return
-        coverCategory = ed.category || ed.file || "Kagi News"
+        coverCategory = ed.category || ed.file || "Daily Deck"
         coverEditionTimestamp = ed.edition_timestamp || 0
         coverOffline = !!ed.offline
         var stories = ed.stories || []

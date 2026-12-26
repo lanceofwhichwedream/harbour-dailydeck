@@ -3,7 +3,7 @@ package store
 import (
 	"testing"
 
-	"callback-kagi-news/internal/kagi"
+	"dailydeck/internal/kagi"
 )
 
 func TestStoreDefaultsAndOperations(t *testing.T) {

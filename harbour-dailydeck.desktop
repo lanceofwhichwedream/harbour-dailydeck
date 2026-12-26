@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Daily Deck
+Comment=Unofficial keypad-first reader for Kagi News
+Icon=harbour-dailydeck
+Exec=sailfish-qml harbour-dailydeck
+
+[X-Sailjail]
+Permissions=Internet
+OrganizationName=org.callback
+ApplicationName=DailyDeck

@@ -7,8 +7,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"callback-kagi-news/internal/kagi"
-	"callback-kagi-news/internal/store"
+	"dailydeck/internal/kagi"
+	"dailydeck/internal/store"
 )
 
 func TestServerFeedCacheOfflineAndAPI(t *testing.T) {

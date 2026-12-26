@@ -357,6 +357,10 @@ Page {
                     text: "Key Map"
                     onClicked: pageStack.push(Qt.resolvedUrl("KeyMapPage.qml"))
                 }
+                MenuItem {
+                    text: "Credits"
+                    onClicked: pageStack.push(Qt.resolvedUrl("CreditsPage.qml"))
+                }
             }
 
             header: Column {

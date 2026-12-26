@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"callback-kagi-news/internal/kagi"
+	"dailydeck/internal/kagi"
 	_ "modernc.org/sqlite"
 )
 
@@ -60,7 +60,7 @@ func DefaultDBPath() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, ".local", "share", "harbour-kaginews", "kaginews.db"), nil
+	return filepath.Join(home, ".local", "share", "harbour-dailydeck", "dailydeck.db"), nil
 }
 
 func Open(dbPath string) (*Store, error) {

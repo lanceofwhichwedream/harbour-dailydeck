@@ -1,4 +1,4 @@
-module callback-kagi-news
+module dailydeck
 
 go 1.23.6
 

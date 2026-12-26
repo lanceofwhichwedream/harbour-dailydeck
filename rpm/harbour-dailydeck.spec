@@ -1,0 +1,77 @@
+Name:           harbour-dailydeck
+Version:        1.0.3
+Release:        1
+Summary:        Daily Deck — unofficial keypad-first reader for Kagi News (Callback 8020)
+License:        MIT
+Requires:       libsailfishapp
+Obsoletes:      harbour-kaginews < 1.0.3
+
+%define _build_id_links none
+%global debug_package %{nil}
+
+%description
+Daily Deck is an unofficial, keypad-first native Sailfish OS reader for
+Kagi News (news.kagi.com) built for the Commodore Callback 8020, backed by
+a socket-activated Go engine with offline SQLite caching, configurable
+categories, collapsed story sections, Save for Later queue, and a 3x3 F1
+App Switcher Glance Card.
+
+%install
+install -Dm755 %{_sourcedir}/build/dailydeck %{buildroot}/usr/bin/dailydeck
+
+install -Dm644 %{_sourcedir}/harbour-dailydeck.desktop %{buildroot}/usr/share/applications/harbour-dailydeck.desktop
+
+install -Dm644 %{_sourcedir}/qml/harbour-dailydeck.qml %{buildroot}/usr/share/harbour-dailydeck/qml/harbour-dailydeck.qml
+install -Dm644 %{_sourcedir}/qml/cover/CoverPage.qml %{buildroot}/usr/share/harbour-dailydeck/qml/cover/CoverPage.qml
+install -Dm644 %{_sourcedir}/qml/pages/FeedPage.qml %{buildroot}/usr/share/harbour-dailydeck/qml/pages/FeedPage.qml
+install -Dm644 %{_sourcedir}/qml/pages/StoryPage.qml %{buildroot}/usr/share/harbour-dailydeck/qml/pages/StoryPage.qml
+install -Dm644 %{_sourcedir}/qml/pages/CategoryPickerPage.qml %{buildroot}/usr/share/harbour-dailydeck/qml/pages/CategoryPickerPage.qml
+install -Dm644 %{_sourcedir}/qml/pages/SavedLinksPage.qml %{buildroot}/usr/share/harbour-dailydeck/qml/pages/SavedLinksPage.qml
+install -Dm644 %{_sourcedir}/qml/pages/SettingsPage.qml %{buildroot}/usr/share/harbour-dailydeck/qml/pages/SettingsPage.qml
+install -Dm644 %{_sourcedir}/qml/pages/KeyMapPage.qml %{buildroot}/usr/share/harbour-dailydeck/qml/pages/KeyMapPage.qml
+install -Dm644 %{_sourcedir}/qml/pages/CreditsPage.qml %{buildroot}/usr/share/harbour-dailydeck/qml/pages/CreditsPage.qml
+
+install -Dm644 %{_sourcedir}/icons/harbour-dailydeck-86.png %{buildroot}/usr/share/icons/hicolor/86x86/apps/harbour-dailydeck.png
+install -Dm644 %{_sourcedir}/icons/harbour-dailydeck-108.png %{buildroot}/usr/share/icons/hicolor/108x108/apps/harbour-dailydeck.png
+install -Dm644 %{_sourcedir}/icons/harbour-dailydeck-128.png %{buildroot}/usr/share/icons/hicolor/128x128/apps/harbour-dailydeck.png
+
+install -Dm644 %{_sourcedir}/systemd/harbour-dailydeck.socket %{buildroot}/usr/lib/systemd/user/harbour-dailydeck.socket
+install -Dm644 %{_sourcedir}/systemd/harbour-dailydeck.service %{buildroot}/usr/lib/systemd/user/harbour-dailydeck.service
+mkdir -p %{buildroot}/usr/lib/systemd/user/sockets.target.wants
+ln -sf ../harbour-dailydeck.socket %{buildroot}/usr/lib/systemd/user/sockets.target.wants/harbour-dailydeck.socket
+
+%post
+if id defaultuser >/dev/null 2>&1; then
+    UID_NUM=$(id -u defaultuser)
+    if [ -S "/run/user/${UID_NUM}/bus" ]; then
+        su - defaultuser -c "XDG_RUNTIME_DIR=/run/user/${UID_NUM} DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/${UID_NUM}/bus systemctl --user stop harbour-kaginews.service harbour-kaginews.socket" >/dev/null 2>&1 || :
+        su - defaultuser -c "XDG_RUNTIME_DIR=/run/user/${UID_NUM} DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/${UID_NUM}/bus systemctl --user daemon-reload && XDG_RUNTIME_DIR=/run/user/${UID_NUM} DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/${UID_NUM}/bus systemctl --user restart harbour-dailydeck.socket" >/dev/null 2>&1 || :
+    fi
+fi
+
+%preun
+if [ "$1" = "0" ] && id defaultuser >/dev/null 2>&1; then
+    UID_NUM=$(id -u defaultuser)
+    if [ -S "/run/user/${UID_NUM}/bus" ]; then
+        su - defaultuser -c "XDG_RUNTIME_DIR=/run/user/${UID_NUM} DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/${UID_NUM}/bus systemctl --user stop harbour-dailydeck.service harbour-dailydeck.socket" >/dev/null 2>&1 || :
+    fi
+fi
+
+%files
+/usr/bin/dailydeck
+/usr/share/applications/harbour-dailydeck.desktop
+/usr/share/harbour-dailydeck/qml/harbour-dailydeck.qml
+/usr/share/harbour-dailydeck/qml/cover/CoverPage.qml
+/usr/share/harbour-dailydeck/qml/pages/FeedPage.qml
+/usr/share/harbour-dailydeck/qml/pages/StoryPage.qml
+/usr/share/harbour-dailydeck/qml/pages/CategoryPickerPage.qml
+/usr/share/harbour-dailydeck/qml/pages/SavedLinksPage.qml
+/usr/share/harbour-dailydeck/qml/pages/SettingsPage.qml
+/usr/share/harbour-dailydeck/qml/pages/KeyMapPage.qml
+/usr/share/harbour-dailydeck/qml/pages/CreditsPage.qml
+/usr/share/icons/hicolor/86x86/apps/harbour-dailydeck.png
+/usr/share/icons/hicolor/108x108/apps/harbour-dailydeck.png
+/usr/share/icons/hicolor/128x128/apps/harbour-dailydeck.png
+/usr/lib/systemd/user/harbour-dailydeck.socket
+/usr/lib/systemd/user/harbour-dailydeck.service
+/usr/lib/systemd/user/sockets.target.wants/harbour-dailydeck.socket

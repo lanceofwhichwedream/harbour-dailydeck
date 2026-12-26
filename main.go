@@ -12,9 +12,9 @@ import (
 	"syscall"
 	"time"
 
-	"callback-kagi-news/internal/kagi"
-	"callback-kagi-news/internal/server"
-	"callback-kagi-news/internal/store"
+	"dailydeck/internal/kagi"
+	"dailydeck/internal/server"
+	"dailydeck/internal/store"
 )
 
 const (
@@ -33,7 +33,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(1)
 	}
-	if envDB := os.Getenv("KAGINEWS_DB"); envDB != "" {
+	if envDB := os.Getenv("DAILYDECK_DB"); envDB != "" {
 		dbPath = envDB
 	}
 
@@ -44,7 +44,7 @@ func main() {
 	}
 	defer st.Close()
 
-	srv := server.New(st, os.Getenv("KAGINEWS_BASE_URL"))
+	srv := server.New(st, os.Getenv("DAILYDECK_BASE_URL"))
 
 	switch os.Args[1] {
 	case "daemon":
@@ -107,7 +107,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Println("Usage: kaginews <daemon|feed [category]|categories|saved>")
+	fmt.Println("Usage: dailydeck <daemon|feed [category]|categories|saved>")
 }
 
 func systemdListener() (net.Listener, bool, error) {
@@ -133,7 +133,7 @@ func runDaemon(srv *server.Server) error {
 		return err
 	}
 	if !socketActivated {
-		addr := os.Getenv("KAGINEWS_LISTEN")
+		addr := os.Getenv("DAILYDECK_LISTEN")
 		if addr == "" {
 			addr = defaultListenAddr
 		}
