@@ -1,5 +1,5 @@
 Name:           harbour-dailydeck
-Version:        1.0.3
+Version:        1.0.4
 Release:        1
 Summary:        Daily Deck — unofficial keypad-first reader for Kagi News (Callback 8020)
 License:        MIT
@@ -40,20 +40,32 @@ install -Dm644 %{_sourcedir}/systemd/harbour-dailydeck.service %{buildroot}/usr/
 mkdir -p %{buildroot}/usr/lib/systemd/user/sockets.target.wants
 ln -sf ../harbour-dailydeck.socket %{buildroot}/usr/lib/systemd/user/sockets.target.wants/harbour-dailydeck.socket
 
-%post
+%posttrans
 if id defaultuser >/dev/null 2>&1; then
     UID_NUM=$(id -u defaultuser)
-    if [ -S "/run/user/${UID_NUM}/bus" ]; then
-        su - defaultuser -c "XDG_RUNTIME_DIR=/run/user/${UID_NUM} DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/${UID_NUM}/bus systemctl --user stop harbour-kaginews.service harbour-kaginews.socket" >/dev/null 2>&1 || :
-        su - defaultuser -c "XDG_RUNTIME_DIR=/run/user/${UID_NUM} DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/${UID_NUM}/bus systemctl --user daemon-reload && XDG_RUNTIME_DIR=/run/user/${UID_NUM} DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/${UID_NUM}/bus systemctl --user restart harbour-dailydeck.socket" >/dev/null 2>&1 || :
+    BUS=""
+    if [ -S "/run/user/${UID_NUM}/dbus/user_bus_socket" ]; then
+        BUS="unix:path=/run/user/${UID_NUM}/dbus/user_bus_socket"
+    elif [ -S "/run/user/${UID_NUM}/bus" ]; then
+        BUS="unix:path=/run/user/${UID_NUM}/bus"
+    fi
+    if [ -n "$BUS" ] || [ -d "/run/user/${UID_NUM}/systemd" ]; then
+        su - defaultuser -c "XDG_RUNTIME_DIR=/run/user/${UID_NUM} DBUS_SESSION_BUS_ADDRESS=${BUS} systemctl --user stop harbour-kaginews.service harbour-kaginews.socket" >/dev/null 2>&1 || :
+        su - defaultuser -c "XDG_RUNTIME_DIR=/run/user/${UID_NUM} DBUS_SESSION_BUS_ADDRESS=${BUS} systemctl --user daemon-reload && XDG_RUNTIME_DIR=/run/user/${UID_NUM} DBUS_SESSION_BUS_ADDRESS=${BUS} systemctl --user restart harbour-dailydeck.socket" >/dev/null 2>&1 || :
     fi
 fi
 
 %preun
 if [ "$1" = "0" ] && id defaultuser >/dev/null 2>&1; then
     UID_NUM=$(id -u defaultuser)
-    if [ -S "/run/user/${UID_NUM}/bus" ]; then
-        su - defaultuser -c "XDG_RUNTIME_DIR=/run/user/${UID_NUM} DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/${UID_NUM}/bus systemctl --user stop harbour-dailydeck.service harbour-dailydeck.socket" >/dev/null 2>&1 || :
+    BUS=""
+    if [ -S "/run/user/${UID_NUM}/dbus/user_bus_socket" ]; then
+        BUS="unix:path=/run/user/${UID_NUM}/dbus/user_bus_socket"
+    elif [ -S "/run/user/${UID_NUM}/bus" ]; then
+        BUS="unix:path=/run/user/${UID_NUM}/bus"
+    fi
+    if [ -n "$BUS" ] || [ -d "/run/user/${UID_NUM}/systemd" ]; then
+        su - defaultuser -c "XDG_RUNTIME_DIR=/run/user/${UID_NUM} DBUS_SESSION_BUS_ADDRESS=${BUS} systemctl --user stop harbour-dailydeck.service harbour-dailydeck.socket" >/dev/null 2>&1 || :
     fi
 fi
 
