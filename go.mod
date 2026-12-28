@@ -1,6 +1,6 @@
 module dailydeck
 
-go 1.23.6
+go 1.21
 
 require modernc.org/sqlite v1.34.5
 
