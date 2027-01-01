@@ -20,6 +20,10 @@ Page {
     property int focusedSourceIndex: -1
     property bool showAllSources: false
     property int sourcesRev: 0
+    property int readRev: 0
+    property bool pageDestroyed: false
+
+    Component.onDestruction: pageDestroyed = true
 
     function isSectionExpanded(idx) {
         var _r = expandedRev
@@ -59,6 +63,7 @@ Page {
         focusedSourceIndex = -1
         showAllSources = false
         sourcesRev = sourcesRev + 1
+        readRev = readRev + 1
         flick.contentY = 0
     }
 
@@ -80,6 +85,27 @@ Page {
         if (target < 0) target = 0
         if (target > maxY) target = maxY
         flick.contentY = target
+    }
+
+    function scrollToFocusedSource() {
+        if (focusedSectionIndex < 0 || focusedSectionIndex >= sectionRepeater.count) return
+        if (focusedSourceIndex < 0) {
+            scrollToSection(focusedSectionIndex)
+            return
+        }
+        var card = sectionRepeater.itemAt(focusedSectionIndex)
+        if (!card || !card.sourceItemAt) return
+        var item = card.sourceItemAt(focusedSourceIndex)
+        if (!item) return
+        var pos = item.mapToItem(bodyCol, 0, 0)
+        var topY = pos.y - Theme.paddingSmall
+        var bottomY = pos.y + item.height + Theme.paddingSmall
+        var maxY = Math.max(0, flick.contentHeight - flick.height)
+        if (topY < flick.contentY) {
+            flick.contentY = Math.max(0, topY)
+        } else if (bottomY > flick.contentY + flick.height) {
+            flick.contentY = Math.min(maxY, bottomY - flick.height)
+        }
     }
 
     function stepSection(delta) {
@@ -108,16 +134,13 @@ Page {
         if (!story) return
         var nextRead = !story.read
         story.read = nextRead
+        readRev = readRev + 1
         if (feedPage) feedPage.syncStoryReadState(story.story_key, nextRead)
         app.apiRequest("POST", "/api/read", {
             story_key: story.story_key,
             category_file: categoryFile,
             read: nextRead
         }, null, null)
-        // Force binding refresh
-        var idx = storyIndex
-        storyIndex = -1
-        storyIndex = idx
     }
 
     function markReadAndNextUnread() {
@@ -164,22 +187,30 @@ Page {
         if (!sources || srcIdx < 0 || srcIdx >= sources.length) return
         var src = sources[srcIdx]
         var nextSaved = !src.saved
+        var fp = feedPage
+        var srcUrl = src.url
         src.saved = nextSaved
         sourcesRev = sourcesRev + 1
 
         if (nextSaved) {
             app.apiRequest("POST", "/api/saved", {
-                url: src.url,
+                url: srcUrl,
                 title: src.title,
                 domain: src.domain,
                 story_title: story ? story.title : ""
             }, function(resp) {
-                if (feedPage) feedPage.syncSourceSavedState(src.url, true, resp.saved_count)
-            }, null)
+                if (fp) fp.syncSourceSavedState(srcUrl, true, resp.saved_count)
+            }, function() {
+                src.saved = false
+                if (!pageDestroyed) sourcesRev = sourcesRev + 1
+            })
         } else {
-            app.apiRequest("DELETE", "/api/saved?url=" + encodeURIComponent(src.url), null, function(resp) {
-                if (feedPage) feedPage.syncSourceSavedState(src.url, false, resp.saved_count)
-            }, null)
+            app.apiRequest("DELETE", "/api/saved?url=" + encodeURIComponent(srcUrl), null, function(resp) {
+                if (fp) fp.syncSourceSavedState(srcUrl, false, resp.saved_count)
+            }, function() {
+                src.saved = true
+                if (!pageDestroyed) sourcesRev = sourcesRev + 1
+            })
         }
     }
 
@@ -243,6 +274,7 @@ Page {
                 if (inExpandedSourcesMode()) {
                     if (focusedSourceIndex > -1) {
                         focusedSourceIndex = focusedSourceIndex - 1
+                        scrollToFocusedSource()
                     } else {
                         scrollBy(-72)
                     }
@@ -255,6 +287,7 @@ Page {
                     var maxIdx = visibleSourceCount() - (hasShowAllRow() ? 0 : 1)
                     if (focusedSourceIndex < maxIdx) {
                         focusedSourceIndex = focusedSourceIndex + 1
+                        scrollToFocusedSource()
                     } else {
                         scrollBy(72)
                     }
@@ -313,19 +346,23 @@ Page {
             Label {
                 anchors.left: parent.left
                 anchors.leftMargin: Theme.paddingMedium
+                anchors.right: rightMetaLbl.left
+                anchors.rightMargin: Theme.paddingSmall
                 anchors.verticalCenter: parent.verticalCenter
                 text: (story && story.tag ? story.tag.toUpperCase() : categoryName)
                 textFormat: Text.PlainText
                 font.pixelSize: Theme.fontSizeTiny
                 font.bold: true
                 color: Theme.highlightColor
+                truncationMode: TruncationMode.Fade
             }
 
             Label {
+                id: rightMetaLbl
                 anchors.right: parent.right
                 anchors.rightMargin: Theme.paddingMedium
                 anchors.verticalCenter: parent.verticalCenter
-                text: (storyIndex + 1) + "/" + stories.length + " · " + (story && story.read ? "Read" : "Unread")
+                text: (storyIndex + 1) + "/" + stories.length + " · " + ((readRev >= 0 && story && story.read) ? "Read" : "Unread")
                 textFormat: Text.PlainText
                 font.pixelSize: Theme.fontSizeTiny
                 color: Theme.secondaryColor
@@ -359,7 +396,7 @@ Page {
                     }
                 }
                 MenuItem {
-                    text: (story && story.read) ? "Mark Unread (2)" : "Mark Read (2)"
+                    text: (readRev >= 0 && story && story.read) ? "Mark Unread (2)" : "Mark Read (2)"
                     onClicked: toggleCurrentRead()
                 }
                 MenuItem {
@@ -409,9 +446,13 @@ Page {
                     Label {
                         width: parent.width
                         visible: text !== ""
-                        text: (story && story.primary_image)
-                              ? ((story.primary_image.caption || "") + (story.primary_image.credit ? (" — " + story.primary_image.credit) : ""))
-                              : ""
+                        text: {
+                            if (!story || !story.primary_image) return ""
+                            var cap = story.primary_image.caption || ""
+                            var cred = story.primary_image.credit || ""
+                            if (cap && cred) return cap + " — " + cred
+                            return cap || cred
+                        }
                         textFormat: Text.PlainText
                         font.pixelSize: Theme.fontSizeTiny
                         color: Theme.secondaryColor
@@ -439,6 +480,17 @@ Page {
                         property string secKind: modelData.kind || ""
                         property bool isFocused: page.focusedSectionIndex === secIdx
                         property bool isOpen: page.isSectionExpanded(secIdx)
+
+                        function sourceItemAt(sIdx) {
+                            if (secKind !== "sources") return null
+                            if (sIdx >= 0 && sIdx < sourceRepeater.count) {
+                                return sourceRepeater.itemAt(sIdx)
+                            }
+                            if (page.hasShowAllRow() && sIdx === page.visibleSourceCount()) {
+                                return showAllRow
+                            }
+                            return null
+                        }
 
                         width: bodyCol.width
                         height: secCol.implicitHeight + Theme.paddingMedium * 2
@@ -532,13 +584,14 @@ Page {
                                 visible: secCard.isOpen && modelData.kind === "sources"
 
                                 Repeater {
+                                    id: sourceRepeater
                                     model: (secCard.isOpen && modelData.kind === "sources") ? page.visibleSourceCount() : 0
                                     delegate: Rectangle {
                                         property int sIdx: index
                                         property var srcObj: page.sources[sIdx]
                                         property int _rev: page.sourcesRev
                                         property bool isSrcFocused: secCard.isFocused && page.focusedSourceIndex === sIdx
-                                        property bool isSaved: srcObj ? !!srcObj.saved : false
+                                        property bool isSaved: (_rev >= 0 && srcObj) ? !!srcObj.saved : false
 
                                         width: parent.width
                                         height: srcRowCol.implicitHeight + 10
@@ -598,6 +651,7 @@ Page {
 
                                 // "Show all N sources" row
                                 Rectangle {
+                                    id: showAllRow
                                     width: parent.width
                                     height: showAllLbl.implicitHeight + 12
                                     radius: 4

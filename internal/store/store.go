@@ -94,6 +94,7 @@ func (s *Store) Close() error {
 
 func (s *Store) migrate() error {
 	stmts := []string{
+		`PRAGMA busy_timeout=5000;`,
 		`PRAGMA journal_mode=WAL;`,
 		`CREATE TABLE IF NOT EXISTS catalog (
 			file TEXT PRIMARY KEY,
@@ -222,7 +223,7 @@ func (s *Store) GetCatalog() ([]CatalogItem, error) {
 	}
 	defer rows.Close()
 
-	var out []CatalogItem
+	out := make([]CatalogItem, 0)
 	for rows.Next() {
 		var item CatalogItem
 		var activeInt int
@@ -242,7 +243,7 @@ func (s *Store) GetActiveCategories() ([]ActiveCategory, error) {
 	}
 	defer rows.Close()
 
-	var out []ActiveCategory
+	out := make([]ActiveCategory, 0)
 	for rows.Next() {
 		var c ActiveCategory
 		if err := rows.Scan(&c.File, &c.Name, &c.Position); err != nil {

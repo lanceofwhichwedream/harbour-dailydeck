@@ -2,9 +2,12 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	"dailydeck/internal/kagi"
@@ -106,5 +109,64 @@ func TestServerFeedCacheOfflineAndAPI(t *testing.T) {
 	_ = json.Unmarshal(rec.Body.Bytes(), &catResp)
 	if len(catResp.Categories) != 2 {
 		t.Fatalf("expected 2 filtered categories, got %d: %+v", len(catResp.Categories), catResp.Categories)
+	}
+}
+
+func TestFetchFeedConcurrentNoRaceAndZeroTimestampRefresh(t *testing.T) {
+	var version atomic.Int32
+	version.Store(1)
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/world.json":
+			_, _ = w.Write([]byte(`{"category":"World","timestamp":200,"clusters":[{"cluster_number":1,"title":"Headline One","short_summary":"Summary"}]}`))
+		case "/zero.json":
+			if version.Load() == 1 {
+				_, _ = w.Write([]byte(`{"category":"Zero","timestamp":0,"clusters":[{"cluster_number":1,"title":"Old Zero","short_summary":"Old"}]}`))
+			} else {
+				_, _ = w.Write([]byte(`{"category":"Zero","timestamp":0,"clusters":[{"cluster_number":1,"title":"New Zero","short_summary":"New"}]}`))
+			}
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer upstream.Close()
+
+	st, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	defer st.Close()
+
+	srv := New(st, upstream.URL)
+
+	// Prime cache with whitespace-padded filename to verify trimming.
+	ed, err := srv.FetchFeed(context.Background(), " world.json ", false)
+	if err != nil || ed.File != "world.json" || len(ed.Stories) != 1 {
+		t.Fatalf("unexpected primed edition: %+v (err=%v)", ed, err)
+	}
+
+	// Concurrent force-refreshes with matching EditionTimestamp must be race-free under -race.
+	var wg sync.WaitGroup
+	for i := 0; i < 12; i++ {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			if _, err := srv.FetchFeed(context.Background(), "world.json", idx%2 == 0); err != nil {
+				t.Errorf("concurrent FetchFeed failed: %v", err)
+			}
+		}(i)
+	}
+	wg.Wait()
+
+	// Missing/zero edition timestamps must not keep stale content on force refresh.
+	ed1, err := srv.FetchFeed(context.Background(), "zero.json", false)
+	if err != nil || len(ed1.Stories) != 1 || ed1.Stories[0].Title != "Old Zero" {
+		t.Fatalf("unexpected first zero-ts edition: %+v (err=%v)", ed1, err)
+	}
+	version.Store(2)
+	ed2, err := srv.FetchFeed(context.Background(), "zero.json", true)
+	if err != nil || len(ed2.Stories) != 1 || ed2.Stories[0].Title != "New Zero" {
+		t.Fatalf("expected refreshed zero-ts edition, got: %+v (err=%v)", ed2, err)
 	}
 }

@@ -64,4 +64,18 @@ func TestStoreDefaultsAndOperations(t *testing.T) {
 	if !rmWorld[k1] || rmUSA[k2] {
 		t.Fatalf("expected per-category read isolation: world=%v usa=%v", rmWorld, rmUSA)
 	}
+
+	// Whitespace-padded duplicate catalog entries must not violate PRIMARY KEY constraint.
+	err = st.ReplaceCatalog([]kagi.CatalogEntry{
+		{Name: "World", File: "world.json"},
+		{Name: "World", File: " world.json "},
+		{Name: "Tech", File: "tech.json"},
+	})
+	if err != nil {
+		t.Fatalf("ReplaceCatalog with whitespace duplicates failed: %v", err)
+	}
+	cat, err := st.GetCatalog()
+	if err != nil || len(cat) != 2 {
+		t.Fatalf("expected 2 catalog items, got %d (err=%v)", len(cat), err)
+	}
 }

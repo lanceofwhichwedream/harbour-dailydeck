@@ -7,6 +7,9 @@ Page {
     property var feedPage: null
     property int selectedRow: 0
     property string statusMsg: ""
+    property bool pageDestroyed: false
+
+    Component.onDestruction: pageDestroyed = true
 
     function cycleFontSize() {
         var next = "medium"
@@ -25,9 +28,9 @@ Page {
     function clearCache() {
         statusMsg = "Clearing cache..."
         app.apiRequest("POST", "/api/cache/clear", null, function() {
-            statusMsg = "Cached editions cleared (read state & saved links kept)."
+            if (!pageDestroyed) statusMsg = "Cached editions cleared (read state & saved links kept)."
         }, function(err) {
-            statusMsg = "Error: " + err
+            if (!pageDestroyed) statusMsg = "Error: " + err
         })
     }
 

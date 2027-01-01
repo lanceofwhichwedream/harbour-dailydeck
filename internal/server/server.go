@@ -74,6 +74,7 @@ func (s *Server) Handler() http.Handler {
 }
 
 func (s *Server) FetchFeed(ctx context.Context, file string, force bool) (*kagi.NormalizedEdition, error) {
+	file = strings.TrimSpace(file)
 	if !kagi.IsSupportedCategoryFile(file) {
 		return nil, fmt.Errorf("unsupported category file: %s", file)
 	}
@@ -90,11 +91,12 @@ func (s *Server) FetchFeed(ctx context.Context, file string, force bool) (*kagi.
 	if needFetch {
 		fresh, fetchErr := s.fetchUpstreamEdition(ctx, file, now)
 		if fetchErr == nil {
-			if cached != nil && fresh.EditionTimestamp == cached.EditionTimestamp {
-				cached.FetchedAt = now
+			if cached != nil && fresh.EditionTimestamp > 0 && fresh.EditionTimestamp == cached.EditionTimestamp {
+				updated := cloneEdition(cached)
+				updated.FetchedAt = now
 				_ = s.store.TouchEditionFetchedAt(file, now)
-				s.putMemCache(cached)
-				result = cloneEdition(cached)
+				s.putMemCache(updated)
+				result = cloneEdition(updated)
 			} else {
 				_ = s.store.SaveEdition(fresh)
 				s.putMemCache(fresh)
@@ -143,7 +145,9 @@ func (s *Server) SyncCatalog(ctx context.Context, force bool) ([]store.CatalogIt
 					if readErr == nil {
 						var idx kagi.RawKiteIndex
 						if json.Unmarshal(body, &idx) == nil && len(idx.Categories) > 0 {
-							_ = s.store.ReplaceCatalog(idx.Categories)
+							if err := s.store.ReplaceCatalog(idx.Categories); err != nil {
+								return existing, false, err
+							}
 							updated, getErr := s.store.GetCatalog()
 							return updated, false, getErr
 						}
@@ -267,7 +271,9 @@ func (s *Server) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 	}
 	if !found && len(cats) > 0 {
 		activeFile = cats[0].File
-		cfg, _ = s.store.UpdateSettings(map[string]string{"last_category_file": activeFile})
+		if updatedCfg, err := s.store.UpdateSettings(map[string]string{"last_category_file": activeFile}); err == nil {
+			cfg = updatedCfg
+		}
 	}
 
 	ed, err := s.FetchFeed(r.Context(), activeFile, false)

@@ -70,16 +70,18 @@ func FilterCatalog(entries []CatalogEntry) []CatalogEntry {
 	out := make([]CatalogEntry, 0, len(entries))
 	seen := make(map[string]bool, len(entries))
 	for _, e := range entries {
-		if !IsSupportedCategoryFile(e.File) || strings.TrimSpace(e.Name) == "" {
+		name := strings.TrimSpace(e.Name)
+		file := strings.TrimSpace(e.File)
+		if !IsSupportedCategoryFile(file) || name == "" {
 			continue
 		}
-		if seen[e.File] {
+		if seen[file] {
 			continue
 		}
-		seen[e.File] = true
+		seen[file] = true
 		out = append(out, CatalogEntry{
-			Name: strings.TrimSpace(e.Name),
-			File: strings.TrimSpace(e.File),
+			Name: name,
+			File: file,
 		})
 	}
 	return out
@@ -233,7 +235,7 @@ func NormalizeEdition(file string, rawBytes []byte, fetchedAt int64) (*Normalize
 		Stories:          make([]NormalizedStory, 0, len(raw.Clusters)),
 	}
 
-	for idx, c := range raw.Clusters {
+	for _, c := range raw.Clusters {
 		title := CleanText(c.Title)
 		if title == "" {
 			continue
@@ -245,7 +247,7 @@ func NormalizeEdition(file string, rawBytes []byte, fetchedAt int64) (*Normalize
 
 		story := NormalizedStory{
 			StoryKey:    StoryKey(file, title),
-			Index:       idx + 1,
+			Index:       len(ed.Stories) + 1,
 			Tag:         strings.TrimSpace(c.Category),
 			Title:       title,
 			Summary:     CleanText(c.ShortSummary),
@@ -296,6 +298,8 @@ func NormalizeEdition(file string, rawBytes []byte, fetchedAt int64) (*Normalize
 			metaParts := make([]string, 0, 2)
 			if a := CleanText(c.QuoteAuthor); a != "" {
 				metaParts = append(metaParts, a)
+			} else if attr := CleanText(c.QuoteAttribution); attr != "" {
+				metaParts = append(metaParts, attr)
 			}
 			if d := strings.TrimSpace(c.QuoteSourceDomain); d != "" {
 				metaParts = append(metaParts, d)
