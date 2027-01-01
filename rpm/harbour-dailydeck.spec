@@ -3,6 +3,9 @@ Version:        1.0.4
 Release:        1
 Summary:        Daily Deck — unofficial keypad-first reader for Kagi News (Callback 8020)
 License:        MIT
+URL:            https://github.com/lanceofwhichwedream/harbour-dailydeck
+Source0:        %{name}-%{version}.tar.gz
+BuildRequires:  golang >= 1.21
 Requires:       libsailfishapp
 Obsoletes:      harbour-kaginews < 1.0.3
 
@@ -16,27 +19,51 @@ a socket-activated Go engine with offline SQLite caching, configurable
 categories, collapsed story sections, Save for Later queue, and a 3x3 F1
 App Switcher Glance Card.
 
+%if "%{?vendor}" == "chum"
+Title: Daily Deck
+Type: desktop-application
+Categories:
+ - News
+ - Network
+DeveloperName: Lance Zeligman
+PackagedBy: lanceofwhichwedream
+Custom:
+  Repo: https://github.com/lanceofwhichwedream/harbour-dailydeck
+Icon: https://raw.githubusercontent.com/lanceofwhichwedream/harbour-dailydeck/main/icons/harbour-dailydeck-128.png
+Links:
+  Homepage: https://github.com/lanceofwhichwedream/harbour-dailydeck
+  Help: https://github.com/lanceofwhichwedream/harbour-dailydeck/issues
+  Bugtracker: https://github.com/lanceofwhichwedream/harbour-dailydeck/issues
+%endif
+
+%prep
+%setup -q -n %{name}-%{version}
+
+%build
+mkdir -p build
+CGO_ENABLED=0 go build -mod=vendor -trimpath -ldflags "-s -w" -o build/dailydeck .
+
 %install
-install -Dm755 %{_sourcedir}/build/dailydeck %{buildroot}/usr/bin/dailydeck
+install -Dm755 build/dailydeck %{buildroot}/usr/bin/dailydeck
 
-install -Dm644 %{_sourcedir}/harbour-dailydeck.desktop %{buildroot}/usr/share/applications/harbour-dailydeck.desktop
+install -Dm644 harbour-dailydeck.desktop %{buildroot}/usr/share/applications/harbour-dailydeck.desktop
 
-install -Dm644 %{_sourcedir}/qml/harbour-dailydeck.qml %{buildroot}/usr/share/harbour-dailydeck/qml/harbour-dailydeck.qml
-install -Dm644 %{_sourcedir}/qml/cover/CoverPage.qml %{buildroot}/usr/share/harbour-dailydeck/qml/cover/CoverPage.qml
-install -Dm644 %{_sourcedir}/qml/pages/FeedPage.qml %{buildroot}/usr/share/harbour-dailydeck/qml/pages/FeedPage.qml
-install -Dm644 %{_sourcedir}/qml/pages/StoryPage.qml %{buildroot}/usr/share/harbour-dailydeck/qml/pages/StoryPage.qml
-install -Dm644 %{_sourcedir}/qml/pages/CategoryPickerPage.qml %{buildroot}/usr/share/harbour-dailydeck/qml/pages/CategoryPickerPage.qml
-install -Dm644 %{_sourcedir}/qml/pages/SavedLinksPage.qml %{buildroot}/usr/share/harbour-dailydeck/qml/pages/SavedLinksPage.qml
-install -Dm644 %{_sourcedir}/qml/pages/SettingsPage.qml %{buildroot}/usr/share/harbour-dailydeck/qml/pages/SettingsPage.qml
-install -Dm644 %{_sourcedir}/qml/pages/KeyMapPage.qml %{buildroot}/usr/share/harbour-dailydeck/qml/pages/KeyMapPage.qml
-install -Dm644 %{_sourcedir}/qml/pages/CreditsPage.qml %{buildroot}/usr/share/harbour-dailydeck/qml/pages/CreditsPage.qml
+install -Dm644 qml/harbour-dailydeck.qml %{buildroot}/usr/share/harbour-dailydeck/qml/harbour-dailydeck.qml
+install -Dm644 qml/cover/CoverPage.qml %{buildroot}/usr/share/harbour-dailydeck/qml/cover/CoverPage.qml
+install -Dm644 qml/pages/FeedPage.qml %{buildroot}/usr/share/harbour-dailydeck/qml/pages/FeedPage.qml
+install -Dm644 qml/pages/StoryPage.qml %{buildroot}/usr/share/harbour-dailydeck/qml/pages/StoryPage.qml
+install -Dm644 qml/pages/CategoryPickerPage.qml %{buildroot}/usr/share/harbour-dailydeck/qml/pages/CategoryPickerPage.qml
+install -Dm644 qml/pages/SavedLinksPage.qml %{buildroot}/usr/share/harbour-dailydeck/qml/pages/SavedLinksPage.qml
+install -Dm644 qml/pages/SettingsPage.qml %{buildroot}/usr/share/harbour-dailydeck/qml/pages/SettingsPage.qml
+install -Dm644 qml/pages/KeyMapPage.qml %{buildroot}/usr/share/harbour-dailydeck/qml/pages/KeyMapPage.qml
+install -Dm644 qml/pages/CreditsPage.qml %{buildroot}/usr/share/harbour-dailydeck/qml/pages/CreditsPage.qml
 
-install -Dm644 %{_sourcedir}/icons/harbour-dailydeck-86.png %{buildroot}/usr/share/icons/hicolor/86x86/apps/harbour-dailydeck.png
-install -Dm644 %{_sourcedir}/icons/harbour-dailydeck-108.png %{buildroot}/usr/share/icons/hicolor/108x108/apps/harbour-dailydeck.png
-install -Dm644 %{_sourcedir}/icons/harbour-dailydeck-128.png %{buildroot}/usr/share/icons/hicolor/128x128/apps/harbour-dailydeck.png
+install -Dm644 icons/harbour-dailydeck-86.png %{buildroot}/usr/share/icons/hicolor/86x86/apps/harbour-dailydeck.png
+install -Dm644 icons/harbour-dailydeck-108.png %{buildroot}/usr/share/icons/hicolor/108x108/apps/harbour-dailydeck.png
+install -Dm644 icons/harbour-dailydeck-128.png %{buildroot}/usr/share/icons/hicolor/128x128/apps/harbour-dailydeck.png
 
-install -Dm644 %{_sourcedir}/systemd/harbour-dailydeck.socket %{buildroot}/usr/lib/systemd/user/harbour-dailydeck.socket
-install -Dm644 %{_sourcedir}/systemd/harbour-dailydeck.service %{buildroot}/usr/lib/systemd/user/harbour-dailydeck.service
+install -Dm644 systemd/harbour-dailydeck.socket %{buildroot}/usr/lib/systemd/user/harbour-dailydeck.socket
+install -Dm644 systemd/harbour-dailydeck.service %{buildroot}/usr/lib/systemd/user/harbour-dailydeck.service
 mkdir -p %{buildroot}/usr/lib/systemd/user/sockets.target.wants
 ln -sf ../harbour-dailydeck.socket %{buildroot}/usr/lib/systemd/user/sockets.target.wants/harbour-dailydeck.socket
 
