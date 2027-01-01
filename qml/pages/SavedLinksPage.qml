@@ -8,26 +8,48 @@ Page {
     property var links: []
     property int selectedIndex: 0
     property string statusMsg: ""
+    property var activeLoadReq: null
+    property bool deleting: false
+    property bool pageDestroyed: false
 
     function loadSaved() {
-        app.apiRequest("GET", "/api/saved", null, function(data) {
+        if (activeLoadReq) {
+            activeLoadReq.abort()
+            activeLoadReq = null
+        }
+        var req = app.apiRequest("GET", "/api/saved", null, function(data, reqId) {
+            if (pageDestroyed || (activeLoadReq && activeLoadReq.id !== reqId)) return
+            activeLoadReq = null
+            statusMsg = ""
             links = data.links || []
             app.savedCount = links.length
             if (selectedIndex >= links.length) {
                 selectedIndex = Math.max(0, links.length - 1)
             }
-        }, function(err) {
+        }, function(err, reqId) {
+            if (pageDestroyed || (activeLoadReq && activeLoadReq.id !== reqId)) return
+            activeLoadReq = null
             statusMsg = "Error: " + err
         })
+        activeLoadReq = req
     }
 
     function removeSelected() {
-        if (links.length === 0 || selectedIndex < 0 || selectedIndex >= links.length) return
+        if (deleting || links.length === 0 || selectedIndex < 0 || selectedIndex >= links.length) return
         var item = links[selectedIndex]
-        app.apiRequest("DELETE", "/api/saved?url=" + encodeURIComponent(item.url), null, function(resp) {
-            if (feedPage) feedPage.syncSourceSavedState(item.url, false, resp.saved_count)
+        var fp = feedPage
+        var itemUrl = item.url
+        deleting = true
+        app.apiRequest("DELETE", "/api/saved?url=" + encodeURIComponent(itemUrl), null, function(resp) {
+            if (fp) fp.syncSourceSavedState(itemUrl, false, resp.saved_count)
+            if (pageDestroyed) return
+            deleting = false
             loadSaved()
-        }, null)
+        }, function(err) {
+            if (pageDestroyed) return
+            deleting = false
+            statusMsg = "Remove failed: " + err
+        })
     }
 
     function openSelected() {
@@ -36,6 +58,14 @@ Page {
     }
 
     Component.onCompleted: loadSaved()
+
+    Component.onDestruction: {
+        pageDestroyed = true
+        if (activeLoadReq) {
+            activeLoadReq.abort()
+            activeLoadReq = null
+        }
+    }
 
     onStatusChanged: {
         if (status === PageStatus.Active) keyRoot.forceActiveFocus()
@@ -96,23 +126,47 @@ Page {
             focus: false
             model: links
 
-            header: Item {
+            header: Column {
                 width: savedList.width
-                height: (links.length === 0) ? emptyLbl.implicitHeight + Theme.paddingLarge * 2 : 0
-                visible: links.length === 0
 
-                Label {
-                    id: emptyLbl
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.margins: Theme.paddingLarge
-                    horizontalAlignment: Text.AlignHCenter
-                    text: statusMsg !== "" ? statusMsg : "No saved links yet.\nExpand Sources in any story and press 8/OK to save."
-                    textFormat: Text.PlainText
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: Theme.secondaryColor
-                    wrapMode: Text.WordWrap
+                Rectangle {
+                    width: parent.width
+                    height: (statusMsg !== "" && links.length > 0) ? errBannerLbl.implicitHeight + Theme.paddingMedium : 0
+                    visible: statusMsg !== "" && links.length > 0
+                    color: Theme.rgba(Theme.highlightColor, 0.14)
+
+                    Label {
+                        id: errBannerLbl
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.margins: Theme.paddingMedium
+                        text: statusMsg
+                        textFormat: Text.PlainText
+                        font.pixelSize: Theme.fontSizeExtraSmall
+                        color: Theme.highlightColor
+                        wrapMode: Text.WordWrap
+                    }
+                }
+
+                Item {
+                    width: parent.width
+                    height: (links.length === 0) ? emptyLbl.implicitHeight + Theme.paddingLarge * 2 : 0
+                    visible: links.length === 0
+
+                    Label {
+                        id: emptyLbl
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.margins: Theme.paddingLarge
+                        horizontalAlignment: Text.AlignHCenter
+                        text: statusMsg !== "" ? statusMsg : "No saved links yet.\nExpand Sources in any story and press 8/OK to save."
+                        textFormat: Text.PlainText
+                        font.pixelSize: Theme.fontSizeSmall
+                        color: Theme.secondaryColor
+                        wrapMode: Text.WordWrap
+                    }
                 }
             }
 

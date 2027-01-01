@@ -90,7 +90,7 @@ ApplicationWindow {
         var settled = false
 
         var timer = Qt.createQmlObject(
-            "import QtQuick 2.0; Timer { interval: 15000; repeat: false; running: true }",
+            "import QtQuick 2.0; Timer { interval: 20000; repeat: false; running: true }",
             app
         )
 
@@ -123,7 +123,7 @@ ApplicationWindow {
                     if (onErr) onErr("Invalid JSON response", reqId)
                 }
             } else {
-                var msg = "HTTP " + xhr.status
+                var msg = xhr.status === 0 ? "Backend unreachable" : ("HTTP " + xhr.status)
                 try {
                     var errObj = JSON.parse(xhr.responseText)
                     if (errObj && errObj.error) msg = errObj.error

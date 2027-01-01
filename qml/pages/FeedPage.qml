@@ -9,6 +9,7 @@ Page {
     property var visibleStories: []
     property int selectedIndex: 0
     property bool loading: false
+    property bool bootstrapped: false
     property string statusBanner: ""
     property var activeFeedReq: null
 
@@ -48,11 +49,24 @@ Page {
         }
     }
 
+    function ensureActiveCategoryVisible() {
+        if (app.activeCategories && app.activeCategories.length > 0) {
+            catStrip.positionViewAtIndex(findActiveCatIndex(app.currentFile), ListView.Contain)
+        }
+    }
+
     function bootstrap() {
+        if (activeFeedReq) {
+            activeFeedReq.abort()
+            activeFeedReq = null
+        }
         loading = true
         statusBanner = ""
-        app.apiRequest("GET", "/api/bootstrap", null, function(data) {
+        var req = app.apiRequest("GET", "/api/bootstrap", null, function(data, reqId) {
+            if (activeFeedReq && activeFeedReq.id !== reqId) return
+            activeFeedReq = null
             loading = false
+            bootstrapped = true
             app.activeCategories = data.active_categories || []
             if (data.settings) {
                 app.fontSize = data.settings.font_size || "medium"
@@ -63,10 +77,22 @@ Page {
             app.savedCount = data.saved_count || 0
             selectedIndex = 0
             applyEdition(data.edition)
-        }, function(err) {
+            ensureActiveCategoryVisible()
+        }, function(err, reqId) {
+            if (activeFeedReq && activeFeedReq.id !== reqId) return
+            activeFeedReq = null
             loading = false
             statusBanner = "Backend error: " + err + " (press 3 to retry)"
         })
+        activeFeedReq = req
+    }
+
+    function refreshCurrent() {
+        if (!bootstrapped || !app.activeCategories || app.activeCategories.length === 0) {
+            bootstrap()
+            return
+        }
+        loadCategory(app.currentFile, true)
     }
 
     function loadCategory(file, force) {
@@ -76,6 +102,7 @@ Page {
             activeFeedReq = null
         }
         app.currentFile = file
+        ensureActiveCategoryVisible()
         loading = true
         statusBanner = ""
         var path = "/api/feed?file=" + encodeURIComponent(file) + (force ? "&force=1" : "")
@@ -205,6 +232,8 @@ Page {
         app.activeCategories = newCats || []
         if (newLastFile && newLastFile !== app.currentFile) {
             loadCategory(newLastFile, false)
+        } else {
+            ensureActiveCategoryVisible()
         }
     }
 
@@ -249,7 +278,7 @@ Page {
                 pageStack.push(Qt.resolvedUrl("CategoryPickerPage.qml"), { feedPage: page })
                 event.accepted = true
             } else if (event.key === Qt.Key_3) {
-                loadCategory(app.currentFile, true)
+                refreshCurrent()
                 event.accepted = true
             }
         }
@@ -261,18 +290,27 @@ Page {
             height: Theme.itemSizeExtraSmall
             color: Theme.rgba(Theme.highlightDimmerColor, 0.45)
 
-            Row {
+            ListView {
+                id: catStrip
                 anchors.left: parent.left
                 anchors.right: ageText.left
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
                 anchors.leftMargin: Theme.paddingMedium
                 anchors.rightMargin: Theme.paddingSmall
+                orientation: ListView.Horizontal
                 spacing: Theme.paddingSmall
                 clip: true
+                interactive: true
+                focus: false
+                model: app.activeCategories
 
-                Repeater {
-                    model: app.activeCategories
-                    delegate: Rectangle {
+                delegate: Item {
+                    width: catPill.width
+                    height: catStrip.height
+
+                    Rectangle {
+                        id: catPill
                         property bool isActive: modelData.file === app.currentFile
                         height: catLbl.implicitHeight + 8
                         width: catLbl.implicitWidth + 16
@@ -288,8 +326,8 @@ Page {
                             text: modelData.name
                             textFormat: Text.PlainText
                             font.pixelSize: Theme.fontSizeExtraSmall
-                            font.bold: isActive
-                            color: isActive ? Theme.highlightColor : Theme.secondaryColor
+                            font.bold: catPill.isActive
+                            color: catPill.isActive ? Theme.highlightColor : Theme.secondaryColor
                         }
 
                         MouseArea {
@@ -347,7 +385,7 @@ Page {
                 }
                 MenuItem {
                     text: "Refresh (3)"
-                    onClicked: loadCategory(app.currentFile, true)
+                    onClicked: refreshCurrent()
                 }
                 MenuItem {
                     text: "Settings"

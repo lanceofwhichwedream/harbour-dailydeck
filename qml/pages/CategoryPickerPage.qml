@@ -12,17 +12,32 @@ Page {
     property bool listHasFocus: true
     property string queryText: ""
     property string statusMsg: ""
+    property var activeCatalogReq: null
+    property int persistSeq: 0
+    property bool userEditedActive: false
+    property bool pageDestroyed: false
 
     function loadCatalog(force) {
+        if (activeCatalogReq) {
+            activeCatalogReq.abort()
+            activeCatalogReq = null
+        }
         statusMsg = "Loading categories..."
-        app.apiRequest("GET", "/api/catalog" + (force ? "?force=1" : ""), null, function(data) {
+        var req = app.apiRequest("GET", "/api/catalog" + (force ? "?force=1" : ""), null, function(data, reqId) {
+            if (pageDestroyed || (activeCatalogReq && activeCatalogReq.id !== reqId)) return
+            activeCatalogReq = null
             catalogItems = data.categories || []
             statusMsg = data.offline ? "Offline · showing cached categories" : ""
-            rebuildActiveFromCatalog()
+            if (!userEditedActive) {
+                rebuildActiveFromCatalog()
+            }
             applyFilter()
-        }, function(err) {
+        }, function(err, reqId) {
+            if (pageDestroyed || (activeCatalogReq && activeCatalogReq.id !== reqId)) return
+            activeCatalogReq = null
             statusMsg = "Error: " + err
         })
+        activeCatalogReq = req
     }
 
     function rebuildActiveFromCatalog() {
@@ -64,12 +79,18 @@ Page {
     }
 
     function persistActive() {
+        persistSeq = persistSeq + 1
+        var seq = persistSeq
+        var fp = feedPage
         app.apiRequest("PUT", "/api/categories", { categories: activeList }, function(resp) {
-            if (feedPage) {
-                feedPage.onCategoriesUpdated(resp.active_categories, resp.last_category_file)
+            if (!pageDestroyed && seq !== persistSeq) return
+            if (fp) {
+                fp.onCategoriesUpdated(resp.active_categories, resp.last_category_file)
             }
         }, function(err) {
-            statusMsg = "Save failed: " + err
+            if (!pageDestroyed && seq === persistSeq) {
+                statusMsg = "Save failed: " + err
+            }
         })
     }
 
@@ -94,6 +115,7 @@ Page {
             next.push({ file: item.file, name: item.name })
             activeList = next
         }
+        userEditedActive = true
         statusMsg = ""
         applyFilter()
         persistActive()
@@ -115,13 +137,38 @@ Page {
         next[pos] = next[target]
         next[target] = tmp
         activeList = next
-        selectedIndex = target
+        userEditedActive = true
         applyFilter()
+        for (var j = 0; j < filteredItems.length; j++) {
+            if (filteredItems[j].file === item.file) {
+                selectedIndex = j
+                break
+            }
+        }
         catList.positionViewAtIndex(selectedIndex, ListView.Contain)
         persistActive()
     }
 
-    Component.onCompleted: loadCatalog(false)
+    function returnFocusToList() {
+        Qt.inputMethod.commit()
+        page.queryText = searchField.text
+        page.applyFilter()
+        searchField.focus = false
+        keyRoot.forceActiveFocus()
+    }
+
+    Component.onCompleted: {
+        rebuildActiveFromCatalog()
+        loadCatalog(false)
+    }
+
+    Component.onDestruction: {
+        pageDestroyed = true
+        if (activeCatalogReq) {
+            activeCatalogReq.abort()
+            activeCatalogReq = null
+        }
+    }
 
     onStatusChanged: {
         if (status === PageStatus.Active) {
@@ -180,17 +227,20 @@ Page {
                     page.applyFilter()
                 }
                 Keys.onDownPressed: {
-                    Qt.inputMethod.commit()
-                    page.queryText = searchField.text
-                    page.applyFilter()
-                    keyRoot.forceActiveFocus()
+                    page.returnFocusToList()
+                    event.accepted = true
                 }
                 Keys.onReturnPressed: {
-                    Qt.inputMethod.commit()
-                    page.queryText = searchField.text
-                    page.applyFilter()
-                    keyRoot.forceActiveFocus()
+                    page.returnFocusToList()
+                    event.accepted = true
                 }
+                Keys.onPressed: {
+                    if (event.key === Qt.Key_Enter || event.key === Qt.Key_Select) {
+                        page.returnFocusToList()
+                        event.accepted = true
+                    }
+                }
+                EnterKey.onClicked: page.returnFocusToList()
             }
 
             Label {

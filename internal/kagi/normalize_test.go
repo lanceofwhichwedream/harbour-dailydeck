@@ -97,3 +97,53 @@ func TestNormalizeEditionRejectsMissingClusters(t *testing.T) {
 		t.Fatal("expected error for missing clusters array")
 	}
 }
+
+func TestFilterCatalogDeduplicatesTrimmedFiles(t *testing.T) {
+	entries := []CatalogEntry{
+		{Name: "World", File: "world.json"},
+		{Name: "World Dup", File: " world.json "},
+		{Name: "  Tech  ", File: "  tech.json  "},
+	}
+	got := FilterCatalog(entries)
+	if len(got) != 2 {
+		t.Fatalf("expected 2 deduplicated entries, got %d: %+v", len(got), got)
+	}
+	if got[0].File != "world.json" || got[1].File != "tech.json" || got[1].Name != "Tech" {
+		t.Fatalf("unexpected entries: %+v", got)
+	}
+}
+
+func TestNormalizeEditionContiguousIndexAndQuoteAttribution(t *testing.T) {
+	payload := `{
+		"category": "World",
+		"timestamp": 1000,
+		"clusters": [
+			{"title": "   ", "short_summary": "Skipped"},
+			{
+				"title": "Valid Story",
+				"short_summary": "Body",
+				"quote": "We will rebuild.",
+				"quote_author": "",
+				"quote_attribution": "Mayor Jane Doe",
+				"quote_source_domain": "reuters.com"
+			}
+		]
+	}`
+	ed, err := NormalizeEdition("world.json", []byte(payload), 1001)
+	if err != nil {
+		t.Fatalf("NormalizeEdition failed: %v", err)
+	}
+	if len(ed.Stories) != 1 {
+		t.Fatalf("expected 1 story, got %d", len(ed.Stories))
+	}
+	st := ed.Stories[0]
+	if st.Index != 1 {
+		t.Fatalf("expected contiguous story index 1, got %d", st.Index)
+	}
+	if len(st.Sections) != 1 || st.Sections[0].Kind != "quote" {
+		t.Fatalf("expected 1 quote section, got %+v", st.Sections)
+	}
+	if st.Sections[0].Meta != "Mayor Jane Doe · reuters.com" {
+		t.Fatalf("unexpected quote meta: %q", st.Sections[0].Meta)
+	}
+}
