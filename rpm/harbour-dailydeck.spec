@@ -1,5 +1,5 @@
 Name:           harbour-dailydeck
-Version:        1.0.4
+Version:        1.0.5
 Release:        1
 Summary:        Daily Deck — unofficial keypad-first reader for Kagi News (Callback 8020)
 License:        MIT
